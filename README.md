@@ -1,5 +1,10 @@
 # Tuberculosis detection with YOLO
 
+<p align="center">
+  <img src="labelled_images/img5_tuberculosis.png" alt="Chest X-ray showing tuberculosis in both lungs" width="420">
+</p>
+<p align="center"><em>Chest X-ray showing tubercular lesions in both lungs. Image: Wikimedia Commons, <a href="https://commons.wikimedia.org/wiki/File:PulmonaryTBCXR.png">PulmonaryTBCXR.png</a>, CC BY-SA 4.0, James Heilman, MD.</em></p>
+
 ## 1. What this project is
 
 I am a learner, and this is a small learning project where I fine-tuned a
