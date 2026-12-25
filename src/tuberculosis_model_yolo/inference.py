@@ -3,7 +3,7 @@ import os
 
 model=YOLO(os.path.join(".","models","tb_classifier.pt"))
 
-results=model.predict("/home/forest/Tuberculosis-Model-YOLO/input_images/images.jpeg")
+results=model.predict("/home/forest/Tuberculosis-Model-YOLO/input_images/img1.jpeg")
 
 result = results[0]
 

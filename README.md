@@ -152,7 +152,7 @@ I also tested both models on the sample images in `input_images/`:
 from ultralytics import YOLO
 
 model = YOLO("models/tb_classifier.pt")   # or models/x_ray_classifier.pt
-result = model.predict("input_images/Tuberculosis-10.png")[0]
+result = model.predict("input_images/img2.png")[0]
 print(result.names[result.probs.top1], f"{result.probs.top1conf.item():.2%}")
 # Tuberculosis 100.00%   (with tb_classifier.pt)
 ```
