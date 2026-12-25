@@ -18,7 +18,6 @@ not draw a bounding box around where TB is in the image.
 I made this folder mainly to test the trained models locally. The actual
 training happened in Google Colab — the notebook is in
 [`notebooks/tuberculosis-yolo-training.ipynb`](notebooks/tuberculosis-yolo-training.ipynb)
-(also on [Colab](https://colab.research.google.com/drive/1MmOuShKFK3jdtdhbsi6gMMaGGEWIhhfw?usp=sharing)).
 
 ### The two models in `models/`
 
@@ -47,9 +46,37 @@ part means it is the classification version of YOLO.
 - I fine-tuned `yolo26m-cls.pt` on it. That model became my first model
   (saved on Drive as `classifier_fine_tuned`, kept here as
   `models/x_ray_classifier.pt`).
-- On the validation set it got **77.8% top-1 accuracy** overall. The TB
-  class stood out as the strong one, which is why I decided to continue
-  from this model instead of starting over.
+- On the validation set it got **77.8% top-1 accuracy** overall
+  (1,971 of 2,534 images correct).
+
+#### The confusion matrix — and why I fine-tuned TB further next
+
+The overall 77.8% hides that the classes behaved very differently. The raw
+3×3 confusion matrix from validation was:
+
+```
+[[531, 138,   55],
+ [ 13, 432,    1],
+ [356,   0, 1008]]
+```
+
+In Ultralytics' classification matrix the **rows are the predicted class**
+and the **columns are the true class** (order: normal, pneumonia,
+tuberculosis), so reading each column gives the true class:
+
+| True class | Images | Correctly found | Recall | Missed as |
+| --- | ---: | ---: | ---: | --- |
+| normal | 900 | 531 | 59.0% | 356× tuberculosis, 13× pneumonia |
+| pneumonia | 570 | 432 | 75.8% | 138× normal, 0× tuberculosis |
+| **tuberculosis** | **1064** | **1008** | **94.7%** | 55× normal, 1× pneumonia |
+
+**Tuberculosis stood out: the model found 1,008 of 1,064 true TB images
+(94.7%) and missed only 56.** That is why I decided to continue from this
+model instead of starting over, and fine-tune it further on a TB-only
+dataset (Stage 2 below) — TB looked like the class it had already learned
+best. I also noted the weak side honestly: its TB precision was only
+73.9%, because 356 normal X-rays were falsely predicted as TB, and normal
+was its weakest class overall (59.0%).
 
 ### Stage 2: TB only — tuberculosis vs normal
 
