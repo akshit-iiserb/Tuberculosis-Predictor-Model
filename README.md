@@ -166,7 +166,7 @@ Tuberculosis-Model-YOLO/
 ├── models/
 │   ├── x_ray_classifier.pt   # stage 1: normal / pneumonia / tuberculosis
 │   └── tb_classifier.pt      # stage 2: Normal / Tuberculosis
-├── input_images/             # sample X-rays I tested with
+├── input_images/             # sample X-rays I tested with (see SOURCES.md)
 ├── src/tuberculosis_model_yolo/
 │   └── inference.py          # loads tb_classifier.pt and prints a prediction
 └── pyproject.toml            # ultralytics dependency (uv)
