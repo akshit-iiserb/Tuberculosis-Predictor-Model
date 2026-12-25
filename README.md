@@ -219,6 +219,33 @@ different-style Wikimedia TB images, this model scored **0/3** (predicted
 Normal at 98–100% confidence). So 88.9% describes performance on
 dataset-style images, not on arbitrary real-world X-rays yet.
 
+#### Limitations — pictures the model detected wrongly
+
+Prediction pictures for every test image are in
+[`predictions/`](predictions/README.md) (green banner = correct, red
+banner = wrong). The wrongly detected pictures are:
+
+- **`img6.png`** (same-style Kaggle TB image): actual Tuberculosis,
+  predicted Normal (80.6%) — see `predictions/img6_predicted.png`.
+- **All 3 different-style web TB images**: actual Tuberculosis, predicted
+  Normal at 98.1%, 98.2% and 100.0% confidence. I replaced them in
+  `input_images/` with same-style dataset images, but restored the
+  originals and their prediction pictures in
+  [`predictions/wrongly_detected/`](predictions/wrongly_detected) so the
+  failures stay visible:
+
+![Wrong prediction: web TB image predicted as Normal](predictions/wrongly_detected/web_tb2_predicted.png)
+
+Other limitations, in short: the model only works reliably on images that
+look like its training dataset (different cropping, borders,
+annotations, exposure or machines can flip TB → Normal); its confidence
+percentage is unreliable on such images (98–100% while wrong); Stage 2
+training was imbalanced (83.3% Normal), biasing it toward Normal; the
+9-image local test and the same-dataset validation are not an external
+clinical test; and it classifies the whole image only — it never shows
+*where* TB is. See [Scope for improvement](#4-scope-for-improvement) for
+how I would address these.
+
 ### Project structure
 
 ```
@@ -230,6 +257,7 @@ Tuberculosis-Model-YOLO/
 │   └── tb_classifier.pt      # stage 2: Normal / Tuberculosis
 ├── input_images/             # img1–img9 sample X-rays I tested with
 ├── labelled_images/          # copies named by actual class, e.g. img1_tuberculosis
+├── predictions/              # model prediction pictures, incl. wrongly detected web TB images
 ├── assets/                   # result charts recreated from notebook numbers
 ├── src/tuberculosis_model_yolo/
 │   └── inference.py          # loads tb_classifier.pt and prints a prediction
