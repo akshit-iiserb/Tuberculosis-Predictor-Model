@@ -3,7 +3,7 @@
 <p align="center">
   <img src="labelled_images/img5_tuberculosis.png" alt="Chest X-ray showing tuberculosis in both lungs" width="420">
 </p>
-<p align="center"><em>Chest X-ray showing tubercular lesions in both lungs. Image: Wikimedia Commons, <a href="https://commons.wikimedia.org/wiki/File:PulmonaryTBCXR.png">PulmonaryTBCXR.png</a>, CC BY-SA 4.0, James Heilman, MD.</em></p>
+<p align="center"><em>Chest X-ray showing tuberculosis in both lungs (file <code>img5_tuberculosis.png</code>, from the Stage 2 Kaggle TB dataset).</em></p>
 
 ## 1. What this project is
 
@@ -199,17 +199,25 @@ are in [`labelled_images/`](labelled_images/README.md)):
 | `img1.jpeg` | Tuberculosis | Tuberculosis | 94.4% | ✅ |
 | `img2.png` | Tuberculosis | Tuberculosis | 100.0% | ✅ |
 | `img3.jpeg` | Normal | Normal | 96.0% | ✅ |
-| `img4.jpg` | Tuberculosis | Normal | 98.1% | ❌ |
-| `img5.png` | Tuberculosis | Normal | 98.2% | ❌ |
-| `img6.jpg` | Tuberculosis | Normal | 100.0% | ❌ |
+| `img4.png` | Tuberculosis | Tuberculosis | 100.0% | ✅ |
+| `img5.png` | Tuberculosis | Tuberculosis | 100.0% | ✅ |
+| `img6.png` | Tuberculosis | Normal | 80.6% | ❌ |
 | `img7.jpg` | Normal | Normal | 100.0% | ✅ |
 | `img8.jpg` | Normal | Normal | 98.0% | ✅ |
 | `img9.jpg` | Normal | Normal | 100.0% | ✅ |
 
-That is **6/9 correct (66.7%)** on this mixed set: 3/3 on my original
-dataset-style images, 3/3 on web normals, but 0/3 on the web TB images —
-the model is confident and wrong there, which is exactly the kind of
-failure a validation score from the training dataset does not show.
+That is **8/9 correct (88.9%)** on this local sample set. The three TB
+images `img4`–`img6` are now same-style images from the Stage 2 Kaggle TB
+dataset (512×512, like the training images; fixed picks
+`Tuberculosis-1.png`, `Tuberculosis-309.png`, `Tuberculosis-519.png`), and
+the model gets 2 of those 3, missing only `img6`.
+
+Honest limit of this 88.9%: it is a small (9-image), mostly same-style
+sample, not an external test — the `img4`–`img6` pictures come from the
+same dataset distribution the model trained on. Earlier, on three
+different-style Wikimedia TB images, this model scored **0/3** (predicted
+Normal at 98–100% confidence). So 88.9% describes performance on
+dataset-style images, not on arbitrary real-world X-rays yet.
 
 ### Project structure
 
@@ -228,7 +236,49 @@ Tuberculosis-Model-YOLO/
 └── pyproject.toml            # ultralytics dependency (uv)
 ```
 
-## 4. Where I used AI
+## 4. Scope for improvement
+
+This project works as a learning demonstration, but there is a lot of
+scope to improve it. The main things I would do next:
+
+1. **Increase the dataset — more images, more sources, better balance.**
+   Stage 2 had only 700 TB images vs 3,500 Normal (16.7% vs 83.3%), and
+   4,200 images in total, from a single dataset in one fixed 512×512
+   style. I would add TB and Normal X-rays from several datasets,
+   hospitals and X-ray machines, aim for a much more balanced class ratio
+   (closer to 50/50, or use class weighting), and keep a separate external
+   test set that is never used in training. That is the biggest fix: today
+   the model can score 0/3 on different-style (web) TB images even though
+   it scores 88.9% on my same-style local sample.
+2. **Train for more epochs and tune the training.** Stage 2 fine-tuning
+   was only **3 epochs** (99.6% → 99.9% → 99.9% validation accuracy, about
+   7.8 minutes). I would try longer runs (for example 10–20 epochs) with
+   early stopping, compare learning rates, batch sizes and image sizes,
+   and check each run on the external test set — not just the validation
+   split from the same dataset, which can look artificially easy.
+3. **Standardise preprocessing.** I tested simple fixes (square
+   padding/cropping, CLAHE contrast) on the web images and they did not
+   rescue those predictions (still 6/9 at that time), so preprocessing
+   alone is not enough — but one consistent pipeline (same resize, crop
+   and contrast for train and test) is still worth doing properly.
+4. **Evaluate more honestly and completely.** Test on far more than 9
+   images, report per-class precision/recall/F1 and a confusion matrix on
+   the external set for both models, and pay special attention to TB
+   recall (missed TB cases). I would also treat the model's percentage
+   confidence cautiously — it was 98–100% even when wrong on web images.
+5. **Try a bigger base model and the 3-class problem again.** A larger
+   `-cls` model may learn better features, and Stage 1's weaknesses
+   (normal recall 59.0%, TB precision 73.9% from 356 normals predicted as
+   TB) are worth revisiting with the bigger, balanced dataset.
+6. **Add a front end.** A simple Streamlit page (upload an X-ray → show
+   the predicted label and both class probabilities) would make the model
+   usable for testing, using the same `YOLO(...).predict(...)` logic as
+   `inference.py`.
+
+Even after these improvements, this would remain a learning project. I
+would not use it for real diagnosis without proper clinical validation.
+
+## 5. Where I used AI
 
 Parts of this project I did **with the help of AI**, and I want to be
 honest about both of them:
