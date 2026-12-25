@@ -46,13 +46,16 @@ part means it is the classification version of YOLO.
 - Dataset: [`muhammadrehan00/chest-xray-dataset`](https://www.kaggle.com/datasets/muhammadrehan00/chest-xray-dataset)
   on Kaggle, downloaded in the notebook with `kagglehub`.
 - This dataset already came in YOLO-compatible shape: separate
-  `train` / `val` / `test` folders (20,450 train, 2,534 val, 2,569 test
-  images) and a `data.yaml` file. I did not have to change its structure.
+  `train` / `val` / `test` folders — 25,553 images in total: 20,450 train
+  (**80.0%**), 2,534 val (**9.9%**), 2,569 test (**10.1%**) — and a
+  `data.yaml` file. I did not have to change its structure.
 - I fine-tuned `yolo26m-cls.pt` on it. That model became my first model
   (saved on Drive as `classifier_fine_tuned`, kept here as
   `models/x_ray_classifier.pt`).
 - On the validation set it got **77.8% top-1 accuracy** overall
-  (1,971 of 2,534 images correct).
+  (1,971 of 2,534 images correct), 100% top-5 accuracy, and Ultralytics
+  fitness 0.889. Validation speed was 0.6 ms preprocessing + 13.5 ms
+  inference per image on the Colab T4 GPU (about 74 images/sec).
 
 #### The confusion matrix — and why I fine-tuned TB further next
 
@@ -69,11 +72,15 @@ In Ultralytics' classification matrix the **rows are the predicted class**
 and the **columns are the true class** (order: normal, pneumonia,
 tuberculosis), so reading each column gives the true class:
 
-| True class | Images | Correctly found | Recall | Missed as |
-| --- | ---: | ---: | ---: | --- |
-| normal | 900 | 531 | 59.0% | 356× tuberculosis, 13× pneumonia |
-| pneumonia | 570 | 432 | 75.8% | 138× normal, 0× tuberculosis |
-| **tuberculosis** | **1064** | **1008** | **94.7%** | 55× normal, 1× pneumonia |
+| True class | Images | Correctly found | Recall | Precision* | F1 | Missed as |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| normal | 900 | 531 | 59.0% | 73.3% | 65.4% | 356× tuberculosis, 13× pneumonia |
+| pneumonia | 570 | 432 | 75.8% | 96.9% | 85.0% | 138× normal, 0× tuberculosis |
+| **tuberculosis** | **1064** | **1008** | **94.7%** | **73.9%** | **83.0%** | 55× normal, 1× pneumonia |
+
+\*Precision = of all images *predicted* as that class, how many really were
+that class (e.g. predicted-tuberculosis row total 1,364; 1,008/1,364 =
+73.9%).
 
 **Tuberculosis stood out: the model found 1,008 of 1,064 true TB images
 (94.7%) and missed only 56.** That is why I decided to continue from this
@@ -82,6 +89,16 @@ dataset (Stage 2 below) — TB looked like the class it had already learned
 best. I also noted the weak side honestly: its TB precision was only
 73.9%, because 356 normal X-rays were falsely predicted as TB, and normal
 was its weakest class overall (59.0%).
+
+![Stage 1 confusion matrix chart](assets/confusion_matrix_stage1.png)
+
+![Stage 1 per-class precision, recall and F1 chart](assets/stage1_per_class_metrics.png)
+
+> These two charts were recreated from the numbers printed in the notebook
+> and the confusion matrix above. Ultralytics also saved its own plot
+> files in the Colab `runs/` folder during training, but those files live
+> in the Colab session/Drive and are not part of this repo, so I am not
+> presenting recreated charts as the originals.
 
 ### Stage 2: TB only — tuberculosis vs normal
 
@@ -102,15 +119,27 @@ was its weakest class overall (59.0%).
   ```
 
   The conversion shuffled the images with seed `42`, split them 80% train /
-  20% val, and copied each image into its class folder. (How the AI helped
-  with this code is in the last section.)
+  20% val (3,360 train / 840 val of 4,200 images), and copied each image
+  into its class folder. Within each split, Normal was 83.3% and
+  Tuberculosis only 16.7% of the images. (How the AI helped with this code
+  is in the last section.)
 - Then I fine-tuned **my first model** (not a fresh pre-trained one) on
-  this dataset for 3 epochs at image size 640. That gave `tb_classifier`.
-- On its validation set (840 images) it got **99.9% top-1 accuracy**. I am
-  treating this number carefully: the validation set is small and uneven
-  (700 Normal vs only 140 Tuberculosis), so it mostly shows the model
-  learned this dataset well — not that it is 99.9% accurate in the real
-  world.
+  this dataset for 3 epochs at image size 640, batch size 16. Training took
+  0.130 hours (about **7.8 minutes**) on the Colab T4. That gave
+  `tb_classifier`.
+- Validation top-1 accuracy per epoch was **99.6% → 99.9% → 99.9%**, and a
+  separate final validation also gave **99.9% top-1 accuracy** (100% top-5)
+  on 840 images, at 0.8 ms preprocessing + 13.8 ms inference per image
+  (about 72 images/sec).
+
+![Stage 2 validation accuracy per epoch](assets/stage2_training_accuracy.png)
+
+*Chart recreated from the per-epoch accuracies printed in the notebook.*
+
+I am treating this number carefully: the validation set is small and
+uneven (**83.3%** Normal — 700 images — vs only **16.7%** Tuberculosis —
+140 images), so it mostly shows the model learned this dataset well —
+not that it is 99.9% accurate in the real world.
 
 ### Why there is no `.yaml` file for classification
 
@@ -162,6 +191,26 @@ print(result.names[result.probs.top1], f"{result.probs.top1conf.item():.2%}")
 # Tuberculosis 100.00%   (with tb_classifier.pt)
 ```
 
+My local test of `tb_classifier.pt` on all 9 sample images (actual labels
+are in [`labelled_images/`](labelled_images/README.md)):
+
+| Image | Actually is | Model said | Confidence | Correct? |
+| --- | --- | --- | ---: | --- |
+| `img1.jpeg` | Tuberculosis | Tuberculosis | 94.4% | ✅ |
+| `img2.png` | Tuberculosis | Tuberculosis | 100.0% | ✅ |
+| `img3.jpeg` | Normal | Normal | 96.0% | ✅ |
+| `img4.jpg` | Tuberculosis | Normal | 98.1% | ❌ |
+| `img5.png` | Tuberculosis | Normal | 98.2% | ❌ |
+| `img6.jpg` | Tuberculosis | Normal | 100.0% | ❌ |
+| `img7.jpg` | Normal | Normal | 100.0% | ✅ |
+| `img8.jpg` | Normal | Normal | 98.0% | ✅ |
+| `img9.jpg` | Normal | Normal | 100.0% | ✅ |
+
+That is **6/9 correct (66.7%)** on this mixed set: 3/3 on my original
+dataset-style images, 3/3 on web normals, but 0/3 on the web TB images —
+the model is confident and wrong there, which is exactly the kind of
+failure a validation score from the training dataset does not show.
+
 ### Project structure
 
 ```
@@ -171,7 +220,9 @@ Tuberculosis-Model-YOLO/
 ├── models/
 │   ├── x_ray_classifier.pt   # stage 1: normal / pneumonia / tuberculosis
 │   └── tb_classifier.pt      # stage 2: Normal / Tuberculosis
-├── input_images/             # sample X-rays I tested with (see SOURCES.md)
+├── input_images/             # img1–img9 sample X-rays I tested with
+├── labelled_images/          # copies named by actual class, e.g. img1_tuberculosis
+├── assets/                   # result charts recreated from notebook numbers
 ├── src/tuberculosis_model_yolo/
 │   └── inference.py          # loads tb_classifier.pt and prints a prediction
 └── pyproject.toml            # ultralytics dependency (uv)
