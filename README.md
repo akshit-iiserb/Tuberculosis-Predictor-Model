@@ -179,24 +179,29 @@ Tuberculosis-Model-YOLO/
 
 ## 4. Where I used AI
 
-One part of this project I did **with the help of AI**, and I want to be
-honest about it: **converting the second (TB) dataset into YOLO-compatible
-format.**
+Parts of this project I did **with the help of AI**, and I want to be
+honest about both of them:
 
-That dataset only had `Normal/` and `Tuberculosis/` folders, and I did not
-know how to turn it into the `train` / `val` folder structure YOLO
-classification expects. AI helped me write that conversion code (in the
-notebook): downloading the dataset with
-`kagglehub`, finding the class folders, shuffling with seed 42, doing an
-80/20 train/val split, and copying images into
-`tb_yolo_dataset/train/<class>/` and `tb_yolo_dataset/val/<class>/`.
+1. **Converting the second (TB) dataset into YOLO-compatible format.**
+   That dataset only had `Normal/` and `Tuberculosis/` folders, and I did
+   not know how to turn it into the `train` / `val` folder structure YOLO
+   classification expects. AI helped me write that conversion code (in the
+   notebook): downloading the dataset with `kagglehub`, finding the class
+   folders, shuffling with seed 42, doing an 80/20 train/val split, and
+   copying images into `tb_yolo_dataset/train/<class>/` and
+   `tb_yolo_dataset/val/<class>/`.
+2. **This README, and the titles/statements in the notebook.** The README
+   wording and the markdown titles and statements I added to the training
+   notebook were created using AI, at my request. I checked the numbers
+   and steps described there against my notebook outputs.
 
-That was the only place I used AI. The first dataset already came
-YOLO-compatible, so no conversion was needed there. The class labels
-(`Normal` / `Tuberculosis`) came from the dataset's own folders — AI did
-not label any images. Choosing the datasets, deciding to fine-tune a
-second TB-only model from the first one, running the training, and
-checking the results were my own steps.
+Apart from that help with code-writing and documentation wording, the work
+was mine: the first dataset already came YOLO-compatible, so no conversion
+was needed there; the class labels (`Normal` / `Tuberculosis`) came from
+the datasets' own folders — AI did not label any images or train the
+models. Choosing the datasets, deciding to fine-tune a second TB-only
+model from the first one, running the training, and checking the results
+were my own steps.
 
 One thing this taught me: it is fine to use AI as a learning help, but I
 should be able to explain what the code does — here, "make folders named
