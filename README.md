@@ -5,194 +5,99 @@
 </p>
 <p align="center"><em>Chest X-ray showing tuberculosis in both lungs (file <code>img5_tuberculosis.png</code>, from the Stage 2 Kaggle TB dataset).</em></p>
 
-## 1. What this project is
+## What this project is
 
-I am a learner, and this is a small learning project where I fine-tuned a
-YOLO model to look at a chest X-ray image and classify it.
+I'm learning ML stuff on my own and this was one of my learning projects.
+I fine-tuned a YOLO model to look at a chest X-ray and say what it thinks
+the X-ray is. That's it basically — classification, one label for the whole
+image. It doesn't draw any box around the TB, I tried to keep that clear
+because I kept confusing detection and classification myself at first.
 
-My first idea was bigger: classify an X-ray as **pneumonia, tuberculosis
-(TB), or normal**. When I trained that first model, the TB results looked
-really good, so I took it one step further and fine-tuned the model again
-only for TB: **tuberculosis or normal**. That second, TB-focused model is
-`models/tb_classifier.pt` in this repo.
+My first idea was bigger: classify an X-ray as pneumonia, TB, or normal.
+I did actually train that 3-class model once, but I didn't pursue it
+further mainly because of limited compute — I was only on free Colab
+(T4), so training a bigger/longer 3-class run wasn't really practical
+for me. TB was also the class that first model already did best on, so I
+narrowed it down and fine-tuned that model again only for TB:
+tuberculosis or normal. That second model is `models/tb_classifier.pt`,
+and it's the one I mostly test in this repo now.
 
-This is **image classification, not object detection**. The model gives one
-label for the whole X-ray (for example `Tuberculosis (94.36%)`). It does
-not draw a bounding box around where TB is in the image.
+Two models ended up in `models/`:
 
-I made this folder mainly to test the trained models locally. The actual
-training happened in Google Colab — the notebook is in
-[`notebooks/tuberculosis-yolo-training.ipynb`](notebooks/tuberculosis-yolo-training.ipynb)
+- `x_ray_classifier.pt` — first one. Normal / pneumonia / tuberculosis
+- `tb_classifier.pt` — second one, TB-focused. Normal / tuberculosis
 
-### The two models in `models/`
+The training is in Colab, notebook is at
+[`notebooks/tuberculosis-yolo-training.ipynb`](notebooks/tuberculosis-yolo-training.ipynb).
+This repo is mostly just so I can test the models locally.
 
-| File | Classes | What it is |
-| --- | --- | --- |
-| `x_ray_classifier.pt` | `normal`, `pneumonia`, `tuberculosis` | My first model, fine-tuned on the 3-class dataset |
-| `tb_classifier.pt` | `Normal`, `Tuberculosis` | My second model, fine-tuned from the first one only for TB |
+Not a medical thing obviously. Just a learning project, results below are
+only on these datasets.
 
-> This is a learning project, not a medical tool. The numbers below are
-> validation results on these datasets only — they are not proof the model
-> would work correctly on real hospital X-rays.
+## How I trained it
 
-## 2. How I made it
+Both stages started from Ultralytics' pretrained `yolo26m-cls.pt`
+(the `-cls` one). I ran everything on a Colab T4 — which is also why
+stage 2 was only 3 epochs, that was about all I could reasonably do.
 
-I did the training in two stages, both in Colab (T4 GPU), starting from
-Ultralytics' pre-trained classification model `yolo26m-cls.pt` — the `-cls`
-part means it is the classification version of YOLO.
+Stage 1 was the 3-class dataset from Kaggle
+([muhammadrehan00/chest-xray-dataset](https://www.kaggle.com/datasets/muhammadrehan00/chest-xray-dataset)).
+That one was already in YOLO format, train/val/test folders and all, so I
+didn't have to do much there. About 25.5k images. Overall validation
+accuracy came to 77.8%, which sounded meh, but when I looked closer TB was
+actually the class it did best on — it found 1008 of the 1064 TB images
+(94.7%). Normal was the weak one, it kept calling a lot of normal X-rays
+TB. That's what made me try stage 2.
 
-### Stage 1: three classes — pneumonia, TB, normal
+![Stage 1 confusion matrix](assets/confusion_matrix_stage1.png)
 
-- Dataset: [`muhammadrehan00/chest-xray-dataset`](https://www.kaggle.com/datasets/muhammadrehan00/chest-xray-dataset)
-  on Kaggle, downloaded in the notebook with `kagglehub`.
-- This dataset already came in YOLO-compatible shape: separate
-  `train` / `val` / `test` folders — 25,553 images in total: 20,450 train
-  (**80.0%**), 2,534 val (**9.9%**), 2,569 test (**10.1%**) — and a
-  `data.yaml` file. I did not have to change its structure.
-- I fine-tuned `yolo26m-cls.pt` on it. That model became my first model
-  (saved on Drive as `classifier_fine_tuned`, kept here as
-  `models/x_ray_classifier.pt`).
-- On the validation set it got **77.8% top-1 accuracy** overall
-  (1,971 of 2,534 images correct), 100% top-5 accuracy, and Ultralytics
-  fitness 0.889. Validation speed was 0.6 ms preprocessing + 13.5 ms
-  inference per image on the Colab T4 GPU (about 74 images/sec).
+![Stage 1 per-class metrics](assets/stage1_per_class_metrics.png)
 
-#### The confusion matrix — and why I fine-tuned TB further next
+(these charts I made again from the numbers printed in the notebook, the
+original Ultralytics ones are still in my Colab/Drive)
 
-The overall 77.8% hides that the classes behaved very differently. The raw
-3×3 confusion matrix from validation was:
+For stage 2 I took that first model (not a fresh one) and fine-tuned it
+only on TB vs normal, using
+[tawsifurrahman/tuberculosis-tb-chest-xray-dataset](https://www.kaggle.com/datasets/tawsifurrahman/tuberculosis-tb-chest-xray-dataset).
+This dataset was NOT in YOLO format, just `Normal/` and `Tuberculosis/`
+folders, so I had to shuffle it and split it 80/20 into train/val folders
+first. 4200 images total, honestly quite uneven — 3500 normal vs only 700
+TB. Training was only 3 epochs at 640px, took about 8 minutes.
 
-```
-[[531, 138,   55],
- [ 13, 432,    1],
- [356,   0, 1008]]
-```
+Validation accuracy went 99.6 → 99.9 → 99.9. I don't fully trust that
+number though, the val set is small and mostly normal images, so it mostly
+just means it learned this particular dataset well.
 
-In Ultralytics' classification matrix the **rows are the predicted class**
-and the **columns are the true class** (order: normal, pneumonia,
-tuberculosis), so reading each column gives the true class:
+![Stage 2 accuracy per epoch](assets/stage2_training_accuracy.png)
 
-| True class | Images | Correctly found | Recall | Precision* | F1 | Missed as |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| normal | 900 | 531 | 59.0% | 73.3% | 65.4% | 356× tuberculosis, 13× pneumonia |
-| pneumonia | 570 | 432 | 75.8% | 96.9% | 85.0% | 138× normal, 0× tuberculosis |
-| **tuberculosis** | **1064** | **1008** | **94.7%** | **73.9%** | **83.0%** | 55× normal, 1× pneumonia |
+One thing I got stuck on for a bit: there's no `data.yaml` for stage 2 and
+it still worked. Turns out for classification YOLO just takes the class
+name from the folder name (`train/Tuberculosis/...`), no label files
+needed. The `.yaml` stuff is for detection with bounding boxes.
 
-\*Precision = of all images *predicted* as that class, how many really were
-that class (e.g. predicted-tuberculosis row total 1,364; 1,008/1,364 =
-73.9%).
+## Testing it locally
 
-**Tuberculosis stood out: the model found 1,008 of 1,064 true TB images
-(94.7%) and missed only 56.** That is why I decided to continue from this
-model instead of starting over, and fine-tune it further on a TB-only
-dataset (Stage 2 below) — TB looked like the class it had already learned
-best. I also noted the weak side honestly: its TB precision was only
-73.9%, because 356 normal X-rays were falsely predicted as TB, and normal
-was its weakest class overall (59.0%).
-
-![Stage 1 confusion matrix chart](assets/confusion_matrix_stage1.png)
-
-![Stage 1 per-class precision, recall and F1 chart](assets/stage1_per_class_metrics.png)
-
-> These two charts were recreated from the numbers printed in the notebook
-> and the confusion matrix above. Ultralytics also saved its own plot
-> files in the Colab `runs/` folder during training, but those files live
-> in the Colab session/Drive and are not part of this repo, so I am not
-> presenting recreated charts as the originals.
-
-### Stage 2: TB only — tuberculosis vs normal
-
-- Dataset: [`tawsifurrahman/tuberculosis-tb-chest-xray-dataset`](https://www.kaggle.com/datasets/tawsifurrahman/tuberculosis-tb-chest-xray-dataset)
-  on Kaggle, again downloaded with `kagglehub`.
-- This dataset did **not** come in YOLO format. It just had two folders,
-  `Normal/` and `Tuberculosis/`. I converted it into the folder shape YOLO
-  classification expects:
-
-  ```
-  tb_yolo_dataset/
-  ├── train/
-  │   ├── Normal/        (2,800 images)
-  │   └── Tuberculosis/  (560 images)
-  └── val/
-      ├── Normal/        (700 images)
-      └── Tuberculosis/  (140 images)
-  ```
-
-  The conversion shuffled the images with seed `42`, split them 80% train /
-  20% val (3,360 train / 840 val of 4,200 images), and copied each image
-  into its class folder. Within each split, Normal was 83.3% and
-  Tuberculosis only 16.7% of the images. (How the AI helped with this code
-  is in the last section.)
-- Then I fine-tuned **my first model** (not a fresh pre-trained one) on
-  this dataset for 3 epochs at image size 640, batch size 16. Training took
-  0.130 hours (about **7.8 minutes**) on the Colab T4. That gave
-  `tb_classifier`.
-- Validation top-1 accuracy per epoch was **99.6% → 99.9% → 99.9%**, and a
-  separate final validation also gave **99.9% top-1 accuracy** (100% top-5)
-  on 840 images, at 0.8 ms preprocessing + 13.8 ms inference per image
-  (about 72 images/sec).
-
-![Stage 2 validation accuracy per epoch](assets/stage2_training_accuracy.png)
-
-*Chart recreated from the per-epoch accuracies printed in the notebook.*
-
-I am treating this number carefully: the validation set is small and
-uneven (**83.3%** Normal — 700 images — vs only **16.7%** Tuberculosis —
-140 images), so it mostly shows the model learned this dataset well —
-not that it is 99.9% accurate in the real world.
-
-### Why there is no `.yaml` file for classification
-
-For YOLO **detection**, a `data.yaml` is needed: it tells YOLO where the
-images are, what `nc` (number of classes) and class `names` are, because
-every image also has a separate `.txt` label file with bounding-box
-coordinates, and YOLO needs that map in the yaml.
-
-For **classification** there are no bounding boxes and no label files.
-The label of an image is simply the name of the folder it sits in
-(`train/Tuberculosis/...`). Ultralytics reads the subfolder names under
-`train` / `val` and works out the class names and their indexes by itself.
-So passing the dataset *folder* is enough:
-
-```python
-model.train(data="/content/tb_yolo_dataset", epochs=3, imgsz=640)
-```
-
-No `data.yaml` needed — that is why my second training worked without one.
-(The first Kaggle dataset happened to ship with a `data.yaml`, but I did
-not need to write one myself for classification.)
-
-## 3. How it works
-
-Once trained, using a model is simple:
-
-1. Load a `.pt` model file with Ultralytics' `YOLO` class.
-2. Run `model.predict(image_path)` on a chest X-ray.
-3. Read the top prediction from `result.probs.top1` (the winning class
-   index), translate it with `result.names[...]`, and show its confidence
-   with `result.probs.top1conf`.
-
-`src/tuberculosis_model_yolo/inference.py` does exactly this with
-`models/tb_classifier.pt`. To try it yourself, run from the project root:
+`src/tuberculosis_model_yolo/inference.py` loads `tb_classifier.pt` and
+runs it over everything in `input_images/`:
 
 ```bash
-uv sync   # install ultralytics (see pyproject.toml)
+uv sync
 uv run python src/tuberculosis_model_yolo/inference.py
 ```
 
-I also tested both models on the sample images in `input_images/`:
+Basically:
 
 ```python
 from ultralytics import YOLO
 
-model = YOLO("models/tb_classifier.pt")   # or models/x_ray_classifier.pt
+model = YOLO("models/tb_classifier.pt")
 result = model.predict("input_images/img2.png")[0]
 print(result.names[result.probs.top1], f"{result.probs.top1conf.item():.2%}")
-# Tuberculosis 100.00%   (with tb_classifier.pt)
+# Tuberculosis 100.00%
 ```
 
-My local test of `tb_classifier.pt` on all 9 sample images (actual labels
-are in [`labelled_images/`](labelled_images/README.md)):
+I tested it on 9 images I had locally (labels are in
+[`labelled_images/`](labelled_images/README.md)):
 
 | Image | Actually is | Model said | Confidence | Correct? |
 | --- | --- | --- | ---: | --- |
@@ -206,133 +111,60 @@ are in [`labelled_images/`](labelled_images/README.md)):
 | `img8.jpg` | Normal | Normal | 98.0% | ✅ |
 | `img9.jpg` | Normal | Normal | 100.0% | ✅ |
 
-That is **8/9 correct (88.9%)** on this local sample set. The three TB
-images `img4`–`img6` are now same-style images from the Stage 2 Kaggle TB
-dataset (512×512, like the training images; fixed picks
-`Tuberculosis-1.png`, `Tuberculosis-309.png`, `Tuberculosis-519.png`), and
-the model gets 2 of those 3, missing only `img6`.
+8/9 on these. But I should be honest — `img4` to `img6` are from the same
+Kaggle dataset I trained on, same 512x512 style, so that's kind of cheating.
+Earlier I tried 3 TB images from Wikimedia that look different (different
+cropping, annotations, exposure) and it got all 3 wrong, calling them Normal
+with 98-100% confidence. That was a bit of a reality check. I replaced those
+in `input_images/` but kept the originals in
+[`predictions/wrongly_detected/`](predictions/wrongly_detected) so the
+failures don't just disappear. Prediction pics for all the test images are
+in [`predictions/`](predictions/README.md) — green banner is correct, red is wrong.
 
-Honest limit of this 88.9%: it is a small (9-image), mostly same-style
-sample, not an external test — the `img4`–`img6` pictures come from the
-same dataset distribution the model trained on. Earlier, on three
-different-style Wikimedia TB images, this model scored **0/3** (predicted
-Normal at 98–100% confidence). So 88.9% describes performance on
-dataset-style images, not on arbitrary real-world X-rays yet.
-
-#### Limitations — pictures the model detected wrongly
-
-Prediction pictures for every test image are in
-[`predictions/`](predictions/README.md) (green banner = correct, red
-banner = wrong). The wrongly detected pictures are:
-
-- **`img6.png`** (same-style Kaggle TB image): actual Tuberculosis,
-  predicted Normal (80.6%) — see `predictions/img6_predicted.png`.
-- **All 3 different-style web TB images**: actual Tuberculosis, predicted
-  Normal at 98.1%, 98.2% and 100.0% confidence. I replaced them in
-  `input_images/` with same-style dataset images, but restored the
-  originals and their prediction pictures in
-  [`predictions/wrongly_detected/`](predictions/wrongly_detected) so the
-  failures stay visible:
-
-![Wrong prediction: web TB image predicted as Normal](predictions/wrongly_detected/web_tb2_predicted.png)
-
-Other limitations, in short: the model only works reliably on images that
-look like its training dataset (different cropping, borders,
-annotations, exposure or machines can flip TB → Normal); its confidence
-percentage is unreliable on such images (98–100% while wrong); Stage 2
-training was imbalanced (83.3% Normal), biasing it toward Normal; the
-9-image local test and the same-dataset validation are not an external
-clinical test; and it classifies the whole image only — it never shows
-*where* TB is. See [Scope for improvement](#4-scope-for-improvement) for
-how I would address these.
-
-### Project structure
+So mainly: it works on images that look like its training data, and falls
+apart pretty fast outside that. The confidence % means almost nothing on
+images it hasn't seen the style of.
 
 ```
 Tuberculosis-Model-YOLO/
-├── notebooks/
-│   └── tuberculosis-yolo-training.ipynb   # Colab training notebook
-├── models/
-│   ├── x_ray_classifier.pt   # stage 1: normal / pneumonia / tuberculosis
-│   └── tb_classifier.pt      # stage 2: Normal / Tuberculosis
-├── input_images/             # img1–img9 sample X-rays I tested with
-├── labelled_images/          # copies named by actual class, e.g. img1_tuberculosis
-├── predictions/              # model prediction pictures, incl. wrongly detected web TB images
-├── assets/                   # result charts recreated from notebook numbers
-├── src/tuberculosis_model_yolo/
-│   └── inference.py          # loads tb_classifier.pt and prints a prediction
-└── pyproject.toml            # ultralytics dependency (uv)
+├── notebooks/      # Colab training notebook
+├── models/         # x_ray_classifier.pt (stage 1), tb_classifier.pt (stage 2)
+├── input_images/   # img1-img9, the test images
+├── labelled_images/ # same images named by their real label
+├── predictions/    # prediction pictures, incl. the wrongly detected ones
+├── assets/         # charts
+└── src/tuberculosis_model_yolo/inference.py
 ```
 
-## 4. Scope for improvement
+## What I'd do different next time
 
-This project works as a learning demonstration, but there is a lot of
-scope to improve it. The main things I would do next:
+- More TB images, from more than one dataset. 700 TB vs 3500 normal is
+  badly balanced and probably why it's biased towards saying "Normal".
+  I'd also keep a proper external test set that never touches training.
+- Train longer than 3 epochs and actually tune stuff (lr, batch size).
+  I kind of rushed stage 2 because the number already looked good, and
+  compute was limited anyway.
+- One consistent preprocessing pipeline for train and test. I tried a few
+  quick fixes (padding, CLAHE) on the web images and they didn't rescue
+  them, so preprocessing alone won't fix it, but still.
+- Maybe a bigger base model, and revisit the 3-class problem with better
+  data if I can get more compute.
+- A tiny Streamlit page to upload an X-ray would be nice for testing.
+  Haven't done it yet.
 
-1. **Increase the dataset — more images, more sources, better balance.**
-   Stage 2 had only 700 TB images vs 3,500 Normal (16.7% vs 83.3%), and
-   4,200 images in total, from a single dataset in one fixed 512×512
-   style. I would add TB and Normal X-rays from several datasets,
-   hospitals and X-ray machines, aim for a much more balanced class ratio
-   (closer to 50/50, or use class weighting), and keep a separate external
-   test set that is never used in training. That is the biggest fix: today
-   the model can score 0/3 on different-style (web) TB images even though
-   it scores 88.9% on my same-style local sample.
-2. **Train for more epochs and tune the training.** Stage 2 fine-tuning
-   was only **3 epochs** (99.6% → 99.9% → 99.9% validation accuracy, about
-   7.8 minutes). I would try longer runs (for example 10–20 epochs) with
-   early stopping, compare learning rates, batch sizes and image sizes,
-   and check each run on the external test set — not just the validation
-   split from the same dataset, which can look artificially easy.
-3. **Standardise preprocessing.** I tested simple fixes (square
-   padding/cropping, CLAHE contrast) on the web images and they did not
-   rescue those predictions (still 6/9 at that time), so preprocessing
-   alone is not enough — but one consistent pipeline (same resize, crop
-   and contrast for train and test) is still worth doing properly.
-4. **Evaluate more honestly and completely.** Test on far more than 9
-   images, report per-class precision/recall/F1 and a confusion matrix on
-   the external set for both models, and pay special attention to TB
-   recall (missed TB cases). I would also treat the model's percentage
-   confidence cautiously — it was 98–100% even when wrong on web images.
-5. **Try a bigger base model and the 3-class problem again.** A larger
-   `-cls` model may learn better features, and Stage 1's weaknesses
-   (normal recall 59.0%, TB precision 73.9% from 356 normals predicted as
-   TB) are worth revisiting with the bigger, balanced dataset.
-6. **Add a front end.** A simple Streamlit page (upload an X-ray → show
-   the predicted label and both class probabilities) would make the model
-   usable for testing, using the same `YOLO(...).predict(...)` logic as
-   `inference.py`.
+## About the AI thing
 
-Even after these improvements, this would remain a learning project. I
-would not use it for real diagnosis without proper clinical validation.
+Since the README/notebook wording probably looks AI-written — it kind of
+is. I used AI for two things: (1) writing the code that converted the
+stage 2 dataset into train/val folders, because I didn't know how to do
+that split/copy thing, and (2) helping write this README and the headings
+in the notebook. I checked the numbers against my notebook outputs.
 
-## 5. Where I used AI
+Everything else was me — picking the datasets, deciding to fine-tune a
+TB-only model after stage 1, running the training, testing it and finding
+the failures above. The labels also just came from the dataset folder
+names, nobody labelled anything by hand here.
 
-Parts of this project I did **with the help of AI**, and I want to be
-honest about both of them:
-
-1. **Converting the second (TB) dataset into YOLO-compatible format.**
-   That dataset only had `Normal/` and `Tuberculosis/` folders, and I did
-   not know how to turn it into the `train` / `val` folder structure YOLO
-   classification expects. AI helped me write that conversion code (in the
-   notebook): downloading the dataset with `kagglehub`, finding the class
-   folders, shuffling with seed 42, doing an 80/20 train/val split, and
-   copying images into `tb_yolo_dataset/train/<class>/` and
-   `tb_yolo_dataset/val/<class>/`.
-2. **This README, and the titles/statements in the notebook.** The README
-   wording and the markdown titles and statements I added to the training
-   notebook were created using AI, at my request. I checked the numbers
-   and steps described there against my notebook outputs.
-
-Apart from that help with code-writing and documentation wording, the work
-was mine: the first dataset already came YOLO-compatible, so no conversion
-was needed there; the class labels (`Normal` / `Tuberculosis`) came from
-the datasets' own folders — AI did not label any images or train the
-models. Choosing the datasets, deciding to fine-tune a second TB-only
-model from the first one, running the training, and checking the results
-were my own steps.
-
-One thing this taught me: it is fine to use AI as a learning help, but I
-should be able to explain what the code does — here, "make folders named
-after the split and class, shuffle, then copy each image into its class
-folder" — instead of just running it blindly.
+Still, writing this made me realise I should actually be able to explain
+the conversion code ("shuffle, split 80/20, copy into train/<class>/")
+instead of just running it. Which I can now, mostly.
